@@ -1,6 +1,9 @@
 package main
 
 import (
+	"bytes"
+	"fmt"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"strings"
@@ -127,5 +130,32 @@ func TestWaechterStartetHaengerDiagnose(t *testing.T) {
 	}
 	if b := artenBefund(); !strings.Contains(b, "fehlt: grafik 1") {
 		t.Fatalf("Befund: %q", b)
+	}
+}
+
+func TestRohZuJpeg(t *testing.T) {
+	w, h := 1920, 1080
+	raw := []byte(fmt.Sprintf("%d %d\n", w, h))
+	px := make([]byte, w*h*4)
+	for i := 0; i < len(px); i += 4 {
+		px[i], px[i+1], px[i+2] = 0xEA, 0xF1, 0xF3 // BGR des KAI-Papiers
+	}
+	jpg, err := rohZuJpeg(append(raw, px...), 960)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img, err := jpeg.Decode(bytes.NewReader(jpg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := img.Bounds(); b.Dx() != 960 || b.Dy() != 540 {
+		t.Fatalf("Größe %v", b)
+	}
+	r, g, bl, _ := img.At(10, 10).RGBA()
+	if r>>8 < 0xE8 || g>>8 < 0xEC || bl>>8 < 0xE0 {
+		t.Fatalf("Farbe %x %x %x", r>>8, g>>8, bl>>8)
+	}
+	if _, err := rohZuJpeg([]byte("10 10\nzu kurz"), 960); err == nil {
+		t.Fatal("zu kurze Daten müssten scheitern")
 	}
 }

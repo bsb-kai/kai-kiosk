@@ -12,6 +12,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/jpeg"
 	"net"
 	"net/http"
 	"net/url"
@@ -333,36 +335,126 @@ func chromiumLogBefund() string {
 // Bildschirmfoto — NUR an der Anmeldemaske (letztes Lebenszeichen: niemand angemeldet), sonst nie
 // ---------------------------------------------------------------------------------------------
 
-// bildschirmfoto: JPEG des Bildschirms :0, verkleinert; nil = kein Werkzeug/kein Zugriff.
-var bildschirmfoto = func() ([]byte, string) {
-	env := append(os.Environ(), "DISPLAY=:0")
-	for _, xa := range []string{"/var/run/lightdm/root/:0", "/home/kiosk/.Xauthority", "/home/pi/.Xauthority"} {
-		if _, err := os.Stat(xa); err == nil {
-			env = append(env, "XAUTHORITY="+xa)
-			break
-		}
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	versuche := [][]string{
-		{"import", "-silent", "-window", "root", "-resize", "960x", "-quality", "70", "jpg:-"},
-		{"sh", "-c", "xwd -root -silent | convert xwd:- -resize 960x -quality 70 jpg:-"},
-	}
-	var fehler []string
-	for _, v := range versuche {
-		if _, err := exec.LookPath(v[0]); err != nil {
-			fehler = append(fehler, v[0]+" fehlt")
+// xUmgebung: DISPLAY und XAUTHORITY aus der Umgebung des laufenden Chromium (der läuft in der Desktop-Sitzung), sonst :0.
+func xUmgebung(proc string) []string {
+	env := []string{"DISPLAY=:0"}
+	eintraege, _ := filepath.Glob(filepath.Join(proc, "[0-9]*", "cmdline"))
+	for _, c := range eintraege {
+		b, _ := os.ReadFile(c)
+		if !bytes.Contains(b, []byte("kai-kiosk-chromium")) {
 			continue
 		}
-		cmd := exec.CommandContext(ctx, v[0], v[1:]...)
-		cmd.Env = env
-		out, err := cmd.Output()
-		if err == nil && len(out) > 1000 {
-			return out, ""
+		e, err := os.ReadFile(filepath.Join(filepath.Dir(c), "environ"))
+		if err != nil {
+			continue
 		}
-		fehler = append(fehler, fmt.Sprintf("%s: %v", v[0], err))
+		var gefunden []string
+		for _, v := range strings.Split(string(e), "\x00") {
+			if strings.HasPrefix(v, "DISPLAY=") || strings.HasPrefix(v, "XAUTHORITY=") {
+				gefunden = append(gefunden, v)
+			}
+		}
+		if len(gefunden) > 0 {
+			return gefunden
+		}
 	}
-	return nil, strings.Join(fehler, "; ")
+	for _, xa := range []string{"/var/run/lightdm/root/:0", "/home/kiosk/.Xauthority", "/home/pi/.Xauthority"} {
+		if _, err := os.Stat(xa); err == nil {
+			return append(env, "XAUTHORITY="+xa)
+		}
+	}
+	return env
+}
+
+// xGrab liest den Bildschirm über libX11 (XGetImage) mit python3/ctypes — beides ist am Kiosk vorhanden (Chromium braucht
+// libX11, kiosk-browser.sh nutzt python3), kein Zusatzprogramm nötig. Ausgabe: "B H\n" und danach B*H*4 Bytes (BGRX).
+const xGrab = `
+import ctypes, ctypes.util, sys
+x = ctypes.cdll.LoadLibrary(ctypes.util.find_library("X11") or "libX11.so.6")
+x.XOpenDisplay.restype = ctypes.c_void_p
+x.XDefaultRootWindow.restype = ctypes.c_ulong
+x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+x.XGetImage.restype = ctypes.c_void_p
+x.XGetImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_ulong, ctypes.c_int]
+class A(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_int), ("y", ctypes.c_int), ("width", ctypes.c_int), ("height", ctypes.c_int)] + [("r%d" % i, ctypes.c_long) for i in range(30)]
+d = x.XOpenDisplay(None)
+if not d:
+    sys.exit(3)
+root = x.XDefaultRootWindow(d)
+a = A()
+x.XGetWindowAttributes(ctypes.c_void_p(d), ctypes.c_ulong(root), ctypes.byref(a))
+w, h = a.width, a.height
+img = x.XGetImage(d, root, 0, 0, w, h, 0xFFFFFFFF, 2)
+if not img:
+    sys.exit(4)
+class XI(ctypes.Structure):
+    _fields_ = [("width", ctypes.c_int), ("height", ctypes.c_int), ("xoffset", ctypes.c_int), ("format", ctypes.c_int),
+                ("data", ctypes.c_void_p), ("byte_order", ctypes.c_int), ("bitmap_unit", ctypes.c_int), ("bitmap_bit_order", ctypes.c_int),
+                ("bitmap_pad", ctypes.c_int), ("depth", ctypes.c_int), ("bytes_per_line", ctypes.c_int), ("bits_per_pixel", ctypes.c_int)]
+xi = ctypes.cast(img, ctypes.POINTER(XI)).contents
+if xi.bits_per_pixel != 32:
+    sys.exit(5)
+bpl = xi.bytes_per_line
+raw = ctypes.string_at(xi.data, bpl * h)
+out = sys.stdout.buffer
+out.write(("%d %d\n" % (w, h)).encode())
+for y in range(h):
+    out.write(raw[y * bpl: y * bpl + w * 4])
+out.flush()
+`
+
+// rohZuJpeg: BGRX-Zeilen (aus xGrab) → JPEG, verkleinert auf höchstens maxB Pixel Breite (jedes n-te Pixel).
+func rohZuJpeg(raw []byte, maxB int) ([]byte, error) {
+	nl := bytes.IndexByte(raw, '\n')
+	if nl < 0 {
+		return nil, fmt.Errorf("kein Kopf")
+	}
+	var w, h int
+	if _, err := fmt.Sscanf(string(raw[:nl]), "%d %d", &w, &h); err != nil || w <= 0 || h <= 0 {
+		return nil, fmt.Errorf("Kopf unlesbar")
+	}
+	px := raw[nl+1:]
+	if len(px) < w*h*4 {
+		return nil, fmt.Errorf("zu wenige Daten (%d von %d)", len(px), w*h*4)
+	}
+	schritt := 1
+	for w/schritt > maxB {
+		schritt++
+	}
+	bw, bh := w/schritt, h/schritt
+	bild := image.NewRGBA(image.Rect(0, 0, bw, bh))
+	for y := 0; y < bh; y++ {
+		for x := 0; x < bw; x++ {
+			o := ((y*schritt)*w + x*schritt) * 4
+			i := (y*bw + x) * 4
+			bild.Pix[i], bild.Pix[i+1], bild.Pix[i+2], bild.Pix[i+3] = px[o+2], px[o+1], px[o], 255
+		}
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, bild, &jpeg.Options{Quality: 70}); err != nil {
+		return nil, err
+	}
+	return buf.Bytes(), nil
+}
+
+// bildschirmfoto: JPEG des Bildschirms, höchstens 960 px breit; nil + Grund, wenn es nicht geht.
+var bildschirmfoto = func() ([]byte, string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "python3", "-c", xGrab)
+	cmd.Env = append(os.Environ(), xUmgebung("/proc")...)
+	var fehler bytes.Buffer
+	cmd.Stderr = &fehler
+	out, err := cmd.Output()
+	if err != nil {
+		return nil, fmt.Sprintf("python3/libX11: %v %s", err, strings.TrimSpace(fehler.String()))
+	}
+	jpg, err := rohZuJpeg(out, 960)
+	if err != nil {
+		return nil, "Bild: " + err.Error()
+	}
+	return jpg, ""
 }
 
 func (a *App) bildschirmfotoSenden(jpg []byte, anlass string) error {
