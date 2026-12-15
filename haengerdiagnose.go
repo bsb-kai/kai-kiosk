@@ -288,11 +288,17 @@ func chromiumLogPfad(proc string) string {
 }
 
 // logAuszug: die letzten Warn-/Fehlerzeilen (höchstens n Zeilen, höchstens max Zeichen).
+// Ab 0.1.51 nur die Zeilen seit dem letzten Start des Browsers (Marke „=== Chromium-Start“ aus kiosk-browser.sh): vorher
+// stand im Auszug jedes Mal der Anfang des Tages, und KAI kürzt Protokollzeilen auf 1000 Zeichen — die Zeilen kurz vor dem
+// Hänger kamen nie an (Diagnosen 13./14.12. enden mitten in einer Zeile vom Nachmittag).
 func logAuszug(inhalt string, n, max int) string {
+	if i := strings.LastIndex(inhalt, "=== Chromium-Start"); i >= 0 {
+		inhalt = inhalt[i:]
+	}
 	var treffer []string
 	for _, z := range strings.Split(inhalt, "\n") {
 		l := strings.ToLower(z)
-		if strings.Contains(z, ":ERROR:") || strings.Contains(z, ":FATAL:") || strings.Contains(z, ":WARNING:") ||
+		if strings.HasPrefix(z, "=== Chromium-Start") || strings.Contains(z, ":ERROR:") || strings.Contains(z, ":FATAL:") || strings.Contains(z, ":WARNING:") ||
 			strings.Contains(l, "crash") || strings.Contains(l, "gpu") || strings.Contains(l, "network service") || strings.Contains(l, "killed") {
 			treffer = append(treffer, strings.TrimSpace(z))
 		}
@@ -324,7 +330,7 @@ func chromiumLogBefund() string {
 	}
 	buf := make([]byte, 256*1024)
 	n, _ := f.ReadAt(buf, ab)
-	a := logAuszug(string(buf[:n]), 30, 2000)
+	a := logAuszug(string(buf[:n]), 30, 900)
 	if a == "" {
 		return "Chromium-Protokoll: keine Warnungen oder Fehler"
 	}
@@ -487,6 +493,19 @@ func (a *App) haengerDiagnose(angemeldet bool) {
 	logEvent("warn", "Hänger-Diagnose: "+artenBefund())
 	logEvent("warn", "Hänger-Diagnose Netz: "+netzBefund(a.getCfg().KaiURL))
 	logEvent("warn", "Hänger-Diagnose "+chromiumLogBefund())
+	// 0.1.51: Verlauf der Seite (letzte 60 Min.) und die Seite selbst über das DevTools-Protokoll befragen
+	for i, t := range verlaufTexte() {
+		logEvent("warn", fmt.Sprintf("Hänger-Diagnose Verlauf %d: %s", i+1, t))
+	}
+	cdpTexte, cdpBild := cdpBefund(!angemeldet)
+	for _, t := range cdpTexte {
+		logEvent("warn", "Hänger-Diagnose "+kuerzen(t, 950))
+	}
+	if cdpBild != nil {
+		if err := a.bildschirmfotoSenden(cdpBild, "Seite meldet sich nicht (Bild der Seite über CDP)"); err != nil {
+			logEvent("info", "Hänger-Diagnose: CDP-Bild nicht gesendet ("+err.Error()+")")
+		}
+	}
 	if angemeldet {
 		logEvent("info", "Hänger-Diagnose: kein Bildschirmfoto — es war jemand angemeldet")
 		return

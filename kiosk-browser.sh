@@ -114,16 +114,25 @@ fi
 # der leere Desktop da. Stattdessen nach 2 s neu starten — wieder auf den Ladebildschirm.
 # Chromium-Protokoll (ab 0.1.48): Warnungen/Fehler von Chromium in eine Datei neben dem Profil — der Dienst liest beim
 # Hänger der Seite einen Auszug daraus (haengerdiagnose.go). Vor jedem Start rotieren (höchstens 2 MB + eine .1-Kopie).
+# DevTools-Protokoll (ab 0.1.51) NUR auf 127.0.0.1:9223: beim Hänger fragt der Dienst die Seite, ob ihr Hauptthread noch antwortet,
+# und holt den Stapel (beobachtung.go). Webseiten können ihn nicht nutzen (fremde Herkunft ohne --remote-allow-origins).
 CLOG="${PROFILE}.log"
 while true; do
+  # Ohne Grafikbeschleunigung (ab 0.1.51, Vorgabe aus KAI je Gerät: kiosk_ohne_gpu) — Gegenprobe zur Vermutung, dass die Anzeige
+  # (GPU-Prozess/Compositor) stehen bleibt. Der Dienst sagt es über /api/target; ohne Antwort wie bisher mit Grafikbeschleunigung.
+  GPU_ARGS=()
+  if command -v curl >/dev/null 2>&1 && curl -fsS --max-time 3 http://127.0.0.1:8091/api/target 2>/dev/null | grep -q '"ohne_gpu":true'; then
+    GPU_ARGS=(--disable-gpu --disable-gpu-compositing --disable-gpu-rasterization)
+  fi
   if [ -f "$CLOG" ] && [ "$(stat -c %s "$CLOG" 2>/dev/null || echo 0)" -gt 2097152 ]; then mv -f "$CLOG" "$CLOG.1"; fi
-  echo "=== Chromium-Start $(date -Is) ===" >> "$CLOG" 2>/dev/null || true
+  echo "=== Chromium-Start $(date -Is) ${GPU_ARGS[*]} ===" >> "$CLOG" 2>/dev/null || true
   "$BIN" \
     --enable-logging=stderr --v=0 \
+    --remote-debugging-port=9223 --remote-debugging-address=127.0.0.1 \
     --kiosk --app="$URL" \
     --lang=de-DE \
     --user-data-dir="$PROFILE" \
-    "${EXT_ARGS[@]}" \
+    "${EXT_ARGS[@]}" "${GPU_ARGS[@]}" \
     --noerrdialogs --disable-infobars --disable-session-crashed-bubble \
     --disable-features=TranslateUI --no-first-run --fast --fast-start \
     --overscroll-history-navigation=0 --disable-pinch 2>> "$CLOG"

@@ -36,8 +36,9 @@ const (
 	waechterSperre      = 30 * time.Minute // höchstens ein Neustart je 30 Min.
 	waechterMaxVersuche = 3                // danach einmal das Gerät neu starten
 	waechterTakt        = time.Minute
-	waechterStilleMeld  = 3 * time.Minute // ab hier „Seite meldet sich nicht“ ins Protokoll (einmal je Stille)
-	waechterZustand     = 4 * time.Hour   // so oft eine Momentaufnahme ohne Anlass (Verlauf, z. B. wachsender Speicher)
+	waechterStilleMeld  = 3 * time.Minute  // ab hier „Seite meldet sich nicht“ ins Protokoll (einmal je Stille)
+	waechterZustand     = 4 * time.Hour    // so oft eine Momentaufnahme ohne Anlass (Verlauf, z. B. wachsender Speicher)
+	waechterDiagnoseNeu = 15 * time.Minute // Beobachtung: Hänger-Diagnose so oft wiederholen, solange die Seite still ist
 )
 
 type browserWaechter struct {
@@ -46,11 +47,14 @@ type browserWaechter struct {
 	letztesLeben    time.Time
 	frist           time.Duration
 	letzterNeustart time.Time
-	versuche        int  // Browser-Neustarts in Folge ohne Lebenszeichen danach
-	geraetNeu       bool // Gerät schon neu gestartet (in diesem Lauf nur einmal)
-	stilleGemeldet  bool // „Seite meldet sich nicht“ für diese Stille schon im Protokoll
-	heapMB          int  // Speicher der KAI-Seite (JS) aus dem letzten Lebenszeichen, 0 = unbekannt
-	angemeldet      bool // laut letztem Lebenszeichen ist jemand angemeldet (ab KAI 12.12.; dann kein Bildschirmfoto)
+	versuche        int       // Browser-Neustarts in Folge ohne Lebenszeichen danach
+	geraetNeu       bool      // Gerät schon neu gestartet (in diesem Lauf nur einmal)
+	stilleGemeldet  bool      // „Seite meldet sich nicht“ für diese Stille schon im Protokoll
+	heapMB          int       // Speicher der KAI-Seite (JS) aus dem letzten Lebenszeichen, 0 = unbekannt
+	angemeldet      bool      // laut letztem Lebenszeichen ist jemand angemeldet (ab KAI 12.12.; dann kein Bildschirmfoto)
+	letzteDiagnose  time.Time // Beobachtung (0.1.51): Diagnose alle 15 Min. wiederholen, solange die Seite still ist
+	ersatzGemeldet  bool      // „Ersatz-Lebenszeichen“ für diese Stille schon im Protokoll
+	lebtSeit        time.Time // erstes Lebenszeichen nach dem letzten Browser-Start (für das Kontrollfoto)
 }
 
 var waechter = &browserWaechter{}
@@ -64,6 +68,10 @@ func (w *browserWaechter) lebt(jetzt time.Time, portal bool) (warStill time.Dura
 		warStill = jetzt.Sub(w.letztesLeben)
 	}
 	w.stilleGemeldet = false
+	w.ersatzGemeldet = false
+	if !w.gesehen || w.lebtSeit.IsZero() {
+		w.lebtSeit = jetzt
+	}
 	w.gesehen = true
 	w.letztesLeben = jetzt
 	w.frist = waechterFrist
@@ -86,7 +94,38 @@ func (w *browserWaechter) stilleMelden(jetzt time.Time) (bool, time.Duration) {
 		return false, still
 	}
 	w.stilleGemeldet = true
+	w.letzteDiagnose = jetzt
 	return true, still
+}
+
+// diagnoseWiederholen: in der Beobachtung alle 15 Min. erneut messen, solange die Seite still ist (der Hänger bleibt stehen).
+func (w *browserWaechter) diagnoseWiederholen(jetzt time.Time, beob bool) (bool, time.Duration) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if !beob || !w.gesehen || !w.stilleGemeldet || jetzt.Sub(w.letzteDiagnose) < waechterDiagnoseNeu {
+		return false, 0
+	}
+	w.letzteDiagnose = jetzt
+	return true, jetzt.Sub(w.letztesLeben)
+}
+
+// kontrolleJetzt: die Seite lebt seit mind. 2 Min. an der Anmeldemaske (dann einmal je Browser das Kontrollfoto).
+func (w *browserWaechter) kontrolleJetzt(jetzt time.Time) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.gesehen && !w.stilleGemeldet && !w.angemeldet && !w.lebtSeit.IsZero() && jetzt.Sub(w.lebtSeit) >= 2*time.Minute &&
+		jetzt.Sub(w.letztesLeben) < 2*time.Minute
+}
+
+// ersatzMelden: true einmal je Stille, wenn ein „Ersatz-Lebenszeichen“ (ohne keepalive) kommt.
+func (w *browserWaechter) ersatzMelden() bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if w.ersatzGemeldet {
+		return false
+	}
+	w.ersatzGemeldet = true
+	return true
 }
 
 // lebtGerade: Lebenszeichen in den letzten 2 Min. und keine gemeldete Stille.
@@ -130,13 +169,14 @@ func (w *browserWaechter) pruefen(jetzt time.Time, browserLaeuft bool) (aktion s
 	if frist == 0 {
 		frist = waechterFrist
 	}
-	if still < frist || !browserLaeuft {
-		return "", still
+	if still < frist || !browserLaeuft || inBeobachtung() {
+		return "", still // Beobachtung (0.1.51): nichts neu starten, der Hänger bleibt stehen
 	}
 	if !w.letzterNeustart.IsZero() && jetzt.Sub(w.letzterNeustart) < waechterSperre {
 		return "", still
 	}
 	w.letzterNeustart = jetzt
+	w.lebtSeit = time.Time{}
 	if w.versuche >= waechterMaxVersuche {
 		w.geraetNeu = true
 		return "geraet", still
@@ -223,8 +263,14 @@ func browserWaechterSchritt(jetzt time.Time) string {
 	if ja, still := waechter.stilleMelden(jetzt); ja {
 		logEvent("warn", fmt.Sprintf("Seite meldet sich seit %d Min. nicht (Browser läuft: %s). %s", minuten(still), jaNein(laeuft), diagnose(waechter.heap())))
 		haengerDiagnoseStarten(waechter.istAngemeldet()) // 0.1.48: welche Prozessart fehlt, Netz, Chromium-Protokoll, Bild
+	} else if ja, still := waechter.diagnoseWiederholen(jetzt, inBeobachtung()); ja {
+		logEvent("warn", fmt.Sprintf("Beobachtung: Seite weiter still seit %d Min. (Browser läuft: %s) — Diagnose erneut. %s", minuten(still), jaNein(laeuft), diagnose(waechter.heap())))
+		haengerDiagnoseStarten(waechter.istAngemeldet())
 	} else if laeuft && waechter.lebtGerade(jetzt) {
 		artenMerken(jetzt) // Stand, solange die Seite lebt — zum Vergleich im Hänger
+		if waechter.kontrolleJetzt(jetzt) && kontrollfotoFaellig(browserHauptPid()) {
+			kontrollfotoStarten()
+		}
 	}
 	aktion, still := waechter.pruefen(jetzt, laeuft)
 	switch aktion {
@@ -294,11 +340,24 @@ func (a *App) seiteLebtRoutes(mux *http.ServeMux) {
 			return
 		}
 		var b struct {
-			Portal     bool  `json:"portal"`
-			HeapMB     int   `json:"heap_mb"`    // Speicher der KAI-Seite (ab KAI 10.12.), fehlt bei älteren
-			Angemeldet *bool `json:"angemeldet"` // ab KAI 12.12.; fehlt = unbekannt → als angemeldet behandeln (kein Bild)
+			Portal     bool            `json:"portal"`
+			HeapMB     int             `json:"heap_mb"`    // Speicher der KAI-Seite (ab KAI 10.12.), fehlt bei älteren
+			Angemeldet *bool           `json:"angemeldet"` // ab KAI 12.12.; fehlt = unbekannt → als angemeldet behandeln (kein Bild)
+			M          json.RawMessage `json:"m"`          // Messwerte der Seite (ab KAI 15.12., beobachtung.go)
+			Ersatz     bool            `json:"ersatz"`     // Lebenszeichen OHNE keepalive, weil das normale scheiterte (ab KAI 15.12.)
+			Fehler     string          `json:"fehler"`     // woran das keepalive-Lebenszeichen scheiterte (Text des Browsers)
+			N          int             `json:"n"`          // wie oft schon
 		}
-		_ = json.NewDecoder(io.LimitReader(r.Body, 4096)).Decode(&b)
+		_ = json.NewDecoder(io.LimitReader(r.Body, 16384)).Decode(&b)
+		if b.Ersatz {
+			// NICHT als Lebenszeichen zählen (sonst verdeckte es den Hänger) — nur festhalten, dass die Seite noch lebt
+			if waechter.ersatzMelden() {
+				logEvent("warn", fmt.Sprintf("Ersatz-Lebenszeichen: die Seite lebt, aber ihr normales Lebenszeichen (keepalive) scheitert (%d×: %s)", b.N, kuerzen(b.Fehler, 200)))
+			}
+			writeJSON(w, map[string]any{"ok": true, "ersatz": true})
+			return
+		}
+		messMerken(time.Now(), b.M)
 		waechter.mu.Lock()
 		if b.HeapMB > 0 {
 			waechter.heapMB = b.HeapMB

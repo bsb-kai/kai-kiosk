@@ -442,7 +442,7 @@ func (a *App) routes() *http.ServeMux {
 		c := a.getCfg()
 		// device_name geht als ?terminal= an KAI (boot.html): dort steht es an jeder Protokollzeile der
 		// Terminal-Diagnose, auch wenn am Gerät das Schiff gewechselt wird.
-		out := map[string]any{"kai_url": c.KaiURL, "device_name": c.DeviceName}
+		out := map[string]any{"kai_url": c.KaiURL, "device_name": c.DeviceName, "ohne_gpu": ohneGpu()} // ohne_gpu: kiosk-browser.sh (ab 0.1.51)
 		// Geräte-Token NUR an den Browser auf diesem Gerät selbst (Loopback) — boot.html hängt ihn als
 		// ?device= an die KAI-Adresse: KAI erkennt damit das vertrauenswürdige Gerät (Anmeldung ohne
 		// zweiten Faktor). Aus dem Netz abgefragt bleibt er geheim.

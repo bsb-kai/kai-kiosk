@@ -133,6 +133,8 @@ func (a *App) sendHeartbeat() {
 		Bordwerte       []bordWerteZiel `json:"bordwerte"`    // Bordwächter je Schiff (Bordwerte ohne Netz, ab 0.1.45)
 		SSHPassword     string          `json:"ssh_password"` // ein SSH-Passwort für alle Bordgeräte, zentral aus KAI
 		Device          string          `json:"device"`       // Name in KAI (führt, wenn mit Code gekoppelt — ab 0.1.41)
+		Beobachtung     *bool           `json:"beobachtung"`  // nichts neu starten (ab 0.1.51, beobachtung.go)
+		OhneGpu         *bool           `json:"ohne_gpu"`     // Chromium ohne Grafikbeschleunigung (ab 0.1.51, beobachtung.go)
 	}
 	if json.NewDecoder(resp.Body).Decode(&hr) == nil {
 		if hr.UpdateRequested {
@@ -142,6 +144,8 @@ func (a *App) sendHeartbeat() {
 		bordlichtAusHerzschlag(hr.Bordlicht)
 		bordwerteAusHerzschlag(hr.Bordwerte)
 		a.sshAusKai(hr.SSHPassword)
+		beobachtungAusHerzschlag(hr.Beobachtung)
+		ohneGpuAusHerzschlag(hr.OhneGpu)
 		if c := *a.getCfg(); nameAusKai(&c, hr.Device) {
 			if saveConfig(&c) == nil {
 				a.mu.Lock()
