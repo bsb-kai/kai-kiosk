@@ -7,7 +7,7 @@ import (
 	"sync"
 )
 
-const version = "0.1.51"
+const version = "0.1.52"
 
 type App struct {
 	mu  sync.Mutex
@@ -51,6 +51,9 @@ func (a *App) applyConfig(n *Config) (string, error) {
 	vncNeu := strings.TrimSpace(n.VNCPassword) != ""
 	if !vncNeu {
 		n.VNCPassword = a.getCfg().VNCPassword
+	}
+	if adresseNorm(n.KaiURL) != adresseNorm(a.getCfg().KaiURL) {
+		adresseVonHand() // Adresse von Hand geändert: eine offene Umstellung aus KAI gilt nicht mehr (kaiadresse.go)
 	}
 	if err := saveConfig(n); err != nil {
 		return "", err

@@ -493,6 +493,17 @@ func (a *App) haengerDiagnose(angemeldet bool) {
 	logEvent("warn", "Hänger-Diagnose: "+artenBefund())
 	logEvent("warn", "Hänger-Diagnose Netz: "+netzBefund(a.getCfg().KaiURL))
 	logEvent("warn", "Hänger-Diagnose "+chromiumLogBefund())
+	// 0.1.52: Threads der Seite, des GPU- und des Browser-Hauptprozesses (Zustand, wchan, Systemaufruf, Kernel-Stapel)
+	for i, t := range threadBefund("/proc") {
+		logEvent("warn", fmt.Sprintf("Hänger-Diagnose Threads %d: %s", i+1, t))
+	}
+	if seiten := chromiumPids("/proc")["seite"]; len(seiten) > 0 {
+		if st := rendererStapel(seiten[0]); st != "" {
+			for i, t := range stueckeln(st, 900) {
+				logEvent("warn", fmt.Sprintf("Hänger-Diagnose Stapel Seite %d: %s", i+1, t))
+			}
+		}
+	}
 	// 0.1.51: Verlauf der Seite (letzte 60 Min.) und die Seite selbst über das DevTools-Protokoll befragen
 	for i, t := range verlaufTexte() {
 		logEvent("warn", fmt.Sprintf("Hänger-Diagnose Verlauf %d: %s", i+1, t))
@@ -520,4 +531,278 @@ func (a *App) haengerDiagnose(angemeldet bool) {
 		return
 	}
 	logEvent("warn", "Hänger-Diagnose: Bildschirmfoto an KAI gesendet (Monitoring → Kiosk)")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Threads der Chromium-Prozesse (ab 0.1.52; Peter 2026-12-19): woran hängt die Seite? Je Thread Name, Zustand, Kernel-Wartestelle
+// (wchan), Systemaufruf und — der Dienst läuft als root — der Kernel-Stapel. Für den Renderer der KAI-Seite („seite“), den
+// GPU-Prozess und den Browser-Hauptprozess, kompakt nach Thread-Namen gruppiert. Optional der Stapel des Renderer-Hauptthreads
+// über gdb bzw. eu-stack, wenn installiert (nichts wird nachinstalliert).
+// ---------------------------------------------------------------------------------------------
+
+type threadInfo struct {
+	TID     int
+	Name    string
+	Zustand string // R, S, D, Z, T …
+	Wchan   string
+	Syscall string // Nummer des Systemaufrufs, „running“, leer = nicht lesbar
+	Stapel  []string
+}
+
+// statZustand: Zustand aus /proc/…/stat (Feld nach dem Programmnamen in Klammern). Rein.
+func statZustand(stat string) string {
+	i := strings.LastIndex(stat, ")")
+	if i < 0 {
+		return ""
+	}
+	f := strings.Fields(stat[i+1:])
+	if len(f) == 0 {
+		return ""
+	}
+	return f[0]
+}
+
+// stapelFunktionen: Funktionsnamen aus /proc/…/stack („[<0>] futex_wait_queue+0x60/0x90“), höchstens n. Rein.
+func stapelFunktionen(inhalt string, n int) []string {
+	var out []string
+	for _, z := range strings.Split(inhalt, "\n") {
+		z = strings.TrimSpace(z)
+		if z == "" {
+			continue
+		}
+		if i := strings.Index(z, "] "); i >= 0 {
+			z = z[i+2:]
+		}
+		if i := strings.Index(z, "+"); i > 0 {
+			z = z[:i]
+		}
+		out = append(out, z)
+		if len(out) >= n {
+			break
+		}
+	}
+	return out
+}
+
+// threadsLesen: alle Threads eines Prozesses aus <proc>/<pid>/task. In Prüfungen mit nachgebautem /proc.
+func threadsLesen(proc string, pid int) []threadInfo {
+	dirs, _ := filepath.Glob(filepath.Join(proc, fmt.Sprint(pid), "task", "[0-9]*"))
+	var out []threadInfo
+	for _, d := range dirs {
+		var t threadInfo
+		if _, err := fmt.Sscanf(filepath.Base(d), "%d", &t.TID); err != nil {
+			continue
+		}
+		lies := func(n string) string { b, _ := os.ReadFile(filepath.Join(d, n)); return strings.TrimSpace(string(b)) }
+		t.Name = lies("comm")
+		t.Zustand = statZustand(lies("stat"))
+		t.Wchan = lies("wchan")
+		if t.Wchan == "0" {
+			t.Wchan = ""
+		}
+		if sc := strings.Fields(lies("syscall")); len(sc) > 0 {
+			t.Syscall = sc[0]
+		}
+		t.Stapel = stapelFunktionen(lies("stack"), 4)
+		out = append(out, t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].TID < out[j].TID })
+	return out
+}
+
+func threadKurz(t threadInfo) string {
+	s := t.Zustand
+	if s == "" {
+		s = "?"
+	}
+	if t.Wchan != "" {
+		s += " " + t.Wchan
+	}
+	if t.Syscall != "" {
+		if t.Syscall == "running" {
+			s += " (läuft)"
+		} else {
+			s += " (sc " + t.Syscall + ")"
+		}
+	}
+	return s
+}
+
+// threadsZusammenfassen: Hauptthread ausführlich (mit Kernel-Stapel), übrige nach Name + Zustand gruppiert. Rein, testbar.
+func threadsZusammenfassen(art string, pid int, ts []threadInfo) string {
+	if len(ts) == 0 {
+		return fmt.Sprintf("%s %d: keine Threads lesbar", art, pid)
+	}
+	teile := []string{fmt.Sprintf("%s %d (%d Threads)", art, pid, len(ts))}
+	type gruppe struct {
+		schluessel string
+		n          int
+	}
+	var gruppen []*gruppe
+	idx := map[string]*gruppe{}
+	zustaende := map[string]int{}
+	for _, t := range ts {
+		zustaende[t.Zustand]++
+		if t.TID == pid {
+			h := "Hauptthread " + t.Name + ": " + threadKurz(t)
+			if len(t.Stapel) > 0 {
+				h += " · Stapel " + strings.Join(t.Stapel, " ← ")
+			}
+			teile = append(teile, h)
+			continue
+		}
+		k := t.Name + ": " + threadKurz(t)
+		if g := idx[k]; g != nil {
+			g.n++
+			continue
+		}
+		g := &gruppe{schluessel: k, n: 1}
+		idx[k] = g
+		gruppen = append(gruppen, g)
+	}
+	zk := make([]string, 0, len(zustaende))
+	for z, n := range zustaende {
+		if z == "" {
+			z = "?"
+		}
+		zk = append(zk, fmt.Sprintf("%s %d", z, n))
+	}
+	sort.Strings(zk)
+	teile = append(teile, "Zustände "+strings.Join(zk, ", "))
+	// zuerst die auffälligen (nicht schlafend) — D (wartet auf Gerät/Platte) und R (rechnet) sind beim Hänger interessant
+	sort.SliceStable(gruppen, func(i, j int) bool {
+		ri := !strings.Contains(gruppen[i].schluessel, ": S")
+		rj := !strings.Contains(gruppen[j].schluessel, ": S")
+		return ri && !rj
+	})
+	for _, g := range gruppen {
+		if g.n > 1 {
+			teile = append(teile, fmt.Sprintf("%s ×%d", g.schluessel, g.n))
+		} else {
+			teile = append(teile, g.schluessel)
+		}
+	}
+	return strings.Join(teile, " | ")
+}
+
+// stueckeln: Text in Stücke ≤ max Zeichen, getrennt an „ | “ (KAI kürzt Protokollzeilen auf 1000 Zeichen). Rein.
+func stueckeln(text string, max int) []string {
+	var out []string
+	akt := ""
+	for _, t := range strings.Split(text, " | ") {
+		for len(t) > max {
+			if akt != "" {
+				out = append(out, akt)
+				akt = ""
+			}
+			out = append(out, t[:max])
+			t = t[max:]
+		}
+		if akt != "" && len(akt)+3+len(t) > max {
+			out = append(out, akt)
+			akt = ""
+		}
+		if akt != "" {
+			akt += " | "
+		}
+		akt += t
+	}
+	if akt != "" {
+		out = append(out, akt)
+	}
+	return out
+}
+
+// chromiumPids: PIDs je Art (wie prozessArten, nur Kiosk-Profil). In Prüfungen mit eigenem /proc.
+func chromiumPids(proc string) map[string][]int {
+	out := map[string][]int{}
+	eintraege, _ := filepath.Glob(filepath.Join(proc, "[0-9]*", "comm"))
+	for _, c := range eintraege {
+		name, err := os.ReadFile(c)
+		if err != nil || !strings.HasPrefix(strings.TrimSpace(string(name)), "chrom") {
+			continue
+		}
+		b, _ := os.ReadFile(filepath.Join(filepath.Dir(c), "cmdline"))
+		teile := befehlsTeile(b)
+		if len(teile) == 0 {
+			continue
+		}
+		profil := ""
+		for _, t := range teile {
+			if strings.HasPrefix(t, "--user-data-dir=") {
+				profil = t
+			}
+		}
+		if profil != "" && !strings.Contains(profil, "kai-kiosk-chromium") {
+			continue
+		}
+		var pid int
+		if _, err := fmt.Sscanf(filepath.Base(filepath.Dir(c)), "%d", &pid); err != nil {
+			continue
+		}
+		art := prozessArt(teile)
+		out[art] = append(out[art], pid)
+	}
+	for k := range out {
+		sort.Ints(out[k])
+	}
+	return out
+}
+
+// threadBefund: Zeilen für das Protokoll (je Prozess in Stücken ≤ 900 Zeichen).
+func threadBefund(proc string) []string {
+	pids := chromiumPids(proc)
+	var zeilen []string
+	for _, art := range []string{"seite", "grafik", "browser"} {
+		liste := pids[art]
+		if len(liste) > 3 {
+			liste = liste[:3]
+		}
+		for _, pid := range liste {
+			zeilen = append(zeilen, stueckeln(threadsZusammenfassen(art, pid, threadsLesen(proc, pid)), 900)...)
+		}
+	}
+	if len(zeilen) == 0 {
+		zeilen = append(zeilen, "keine Chromium-Prozesse des Kiosks gefunden")
+	}
+	return zeilen
+}
+
+// stapelKuerzen: Ausgabe von gdb/eu-stack auf die Bildzeilen („#0 …“) kürzen. Rein.
+func stapelKuerzen(ausgabe string, n int) string {
+	var z []string
+	for _, l := range strings.Split(ausgabe, "\n") {
+		l = strings.TrimSpace(l)
+		if !strings.HasPrefix(l, "#") {
+			continue
+		}
+		if i := strings.Index(l, " from "); i > 0 {
+			l = l[:i]
+		}
+		z = append(z, strings.Join(strings.Fields(l), " "))
+		if len(z) >= n {
+			break
+		}
+	}
+	return strings.Join(z, " | ")
+}
+
+// rendererStapel: Benutzer-Stapel des Renderer-Hauptthreads über gdb (sonst eu-stack), Zeitlimit 15 s; "" = kein Werkzeug.
+var rendererStapel = func(pid int) string {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if _, err := exec.LookPath("gdb"); err == nil {
+		out, _ := exec.CommandContext(ctx, "gdb", "-batch", "-p", fmt.Sprint(pid), "-ex", "thread apply 1 bt 25").CombinedOutput()
+		if s := stapelKuerzen(string(out), 25); s != "" {
+			return "gdb: " + s
+		}
+		return "gdb: kein Stapel (" + kuerzen(strings.TrimSpace(string(out)), 200) + ")"
+	}
+	if _, err := exec.LookPath("eu-stack"); err == nil {
+		out, _ := exec.CommandContext(ctx, "eu-stack", "-1", "-n", "25", "-p", fmt.Sprint(pid)).CombinedOutput()
+		if s := stapelKuerzen(string(out), 25); s != "" {
+			return "eu-stack: " + s
+		}
+	}
+	return ""
 }

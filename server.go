@@ -323,6 +323,7 @@ func (a *App) routes() *http.ServeMux {
 		m := map[string]any{}
 		_ = json.Unmarshal(b, &m)
 		m["hat_schluessel"] = hatSchluessel
+		m["kai_adresse_stand"] = adresseFuerSeite() // aus KAI umgestellt am … (ab 0.1.52, kaiadresse.go)
 		writeJSON(w, m)
 	}))
 	// Kopplung mit KAI per Code (koppeln.go)

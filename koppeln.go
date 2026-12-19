@@ -121,6 +121,9 @@ func (a *App) handleKoppeln(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]any{"ok": false, "error": "Gekoppelt, aber nicht gespeichert: " + err.Error()})
 		return
 	}
+	if adresseNorm(alt.KaiURL) != adresseNorm(url) {
+		adresseVonHand()
+	}
 	a.mu.Lock()
 	a.cfg = &neu
 	a.mu.Unlock()

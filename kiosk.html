@@ -75,6 +75,7 @@
       <label>Adresse, die das Terminal im Vollbild öffnet</label>
       <input type="text" id="kai_url" placeholder="https://kai.beispiel.de">
       <div class="hint">Hier die KAI-Adresse eintragen (Muster: <code>https://kai.beispiel.de</code>). Nach dem Ändern Gerät neu starten, damit die neue Adresse greift.</div>
+      <div class="hint" id="kai_url_stand" style="display:none"></div>
     </div>
     <div class="field">
       <label>Terminal-Name (Anzeige im KAI-Monitoring)</label>
@@ -248,6 +249,11 @@ async function load(){
   try{
     const c=await jget('/api/config')
     $('kai_url').value=c.kai_url||''
+    // aus KAI umgestellt (ab 0.1.52, kaiadresse.go)
+    const ks=c.kai_adresse_stand||{};let kt=''
+    if(ks.umgestellt_at)kt='KAI-Adresse '+(c.kai_url||'')+' (aus KAI umgestellt am '+new Date(ks.umgestellt_at).toLocaleString('de-DE')+(ks.vorher?', vorher '+ks.vorher:'')+(ks.probezeit?' — wartet noch auf die Annahme des Schlüssels, sonst zurück nach 10 Min.':'')+')';
+    if(ks.zurueckgefallen)kt=(kt?kt+' · ':'')+'Zurückgefallen am '+new Date(ks.zurueckgefallen.at).toLocaleString('de-DE')+': '+ks.zurueckgefallen.url+' nahm den Schlüssel nicht an'+(ks.zurueckgefallen.grund?' ('+ks.zurueckgefallen.grund+')':'');
+    $('kai_url_stand').textContent=kt;$('kai_url_stand').style.display=kt?'block':'none';
     $('device_name').value=c.device_name||''
     $('vnc_password').value='' // nie zurückspielen
     // Kopplung (ab 0.1.41): Schlüssel steht nie auf der Seite; mit Code gekoppelt → Name kommt aus KAI
