@@ -211,7 +211,7 @@
 const $=id=>document.getElementById(id)
 function toast(msg,err){const t=$('toast');t.textContent=msg;t.className='toast show'+(err?' err':'');setTimeout(()=>t.className='toast',2600)}
 async function jget(u){const r=await fetch(u,{headers:{'Cache-Control':'no-store'}});return r.json()}
-async function jpost(u,body){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):'{}'});return r}
+async function jpost(u,body){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):'{}'});const t=await r.text().catch(()=>'');return new Response(t,{status:r.status||200,headers:r.headers})}
 
 function setMode(m){document.querySelectorAll('#netmode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));$('netstatic').classList.toggle('show',m==='static')}
 
@@ -367,7 +367,7 @@ function rebootOverlay(){
   var wentDown=false
   var t=setInterval(function(){
     fetch('/api/needs-login',{cache:'no-store'})
-      .then(function(){ if(wentDown){ clearInterval(t); location.reload() } })
+      .then(function(r){ r.text().catch(function(){}); if(wentDown){ clearInterval(t); location.reload() } })
       .catch(function(){ wentDown=true; try{$('rebootmsg').textContent='Gerät fährt hoch … verbinde erneut …'}catch(e){} })
   },2000)
 }

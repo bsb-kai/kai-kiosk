@@ -67,7 +67,7 @@
   // Netzwerkfehler wirft. Reicht als reine Erreichbarkeitsprüfung, ohne CORS-Header zu brauchen.
   function reachable(u){
     return fetch(pingUrl(u), {mode:'no-cors', cache:'no-store'})
-      .then(function(){ return true; })
+      .then(function(r){ r.text().catch(function(){}); return true; })
       .catch(function(){ return false; });
   }
 
