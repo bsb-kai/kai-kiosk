@@ -34,7 +34,8 @@ echo "QEMU läuft (KVM: ${BESCHL:-nein})"
 FEHLER=0; pruefe() { if eval "$2"; then echo "OK   $1"; else echo "FEHL $1"; FEHLER=1; fi; }
 
 for i in $(seq 1 120); do curl -fsS -m 3 http://127.0.0.1:18091/ >/dev/null 2>&1 && break; sleep 5; done
-pruefe "Konfig-Seite :8091 antwortet"          "curl -fsS -m 5 http://127.0.0.1:18091/ | grep -qi kai"
+SEITE=$(curl -fsS -m 5 http://127.0.0.1:18091/ 2>&1 || true)   # nicht in eine Pipe mit grep -q (pipefail + SIGPIPE)
+pruefe "Konfig-Seite :8091 antwortet (von außen)" "grep -qi kai <<<\"\$SEITE\""
 for i in $(seq 1 60); do S true 2>/dev/null && break; sleep 5; done
 pruefe "SSH erreichbar"                         "S true"
 pruefe "kai-kiosk.service läuft"                "S systemctl is-active -q kai-kiosk"
@@ -56,4 +57,5 @@ sleep 20
 echo "screendump $T/bild.ppm" | socat - UNIX-CONNECT:"$T/monitor" >/dev/null || true
 sleep 2
 [ -f "$T/bild.ppm" ] && convert "$T/bild.ppm" "$OUT/bildschirm.png" && echo "Bildschirmfoto: $OUT/bildschirm.png"
+chmod -R a+rX "$OUT"   # sonst kann der Runner die (root-)Dateien nicht als Artefakt packen
 exit $FEHLER
