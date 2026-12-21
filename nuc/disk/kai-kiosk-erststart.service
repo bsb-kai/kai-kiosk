@@ -1,0 +1,15 @@
+[Unit]
+Description=KAI-Kiosk — erster Start (SSD vergrößern, eigene Schlüssel, Konfiguration übernehmen)
+DefaultDependencies=no
+After=local-fs.target
+Before=ssh.service kai-kiosk.service display-manager.service sysinit.target
+ConditionPathExists=!/var/lib/kai-kiosk/erststart-fertig
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kai-kiosk-erststart
+RemainAfterExit=yes
+TimeoutSec=300
+
+[Install]
+WantedBy=sysinit.target

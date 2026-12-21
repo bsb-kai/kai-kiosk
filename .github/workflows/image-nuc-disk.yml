@@ -1,0 +1,90 @@
+name: image-nuc-disk
+
+# Fertiges Festplatten-Abbild für Intel-NUCs (amd64, UEFI) — Peter 21.12.2026: die BSB bereitet die SSDs am
+# Rechner vor (USB-Adapter + balenaEtcher), ein zweiter Rechner zum Booten eines Installers fehlt.
+# Inhalt wie nach dem Autoinstall-ISO (nuc/preseed.cfg + nuc/kiosk-setup.sh), gebaut per debootstrap
+# (nuc/disk/bauen.sh). Vor dem Release startet QEMU das Abbild wie einen NUC (UEFI/OVMF ohne NVRAM-Eintrag,
+# NVMe) und prüft Kiosk-Dienst, Autologin + Chromium, Deutsch, Vergrößern der SSD (nuc/disk/qemu-test.sh).
+#
+# Auslösen: manuell (Actions → image-nuc-disk → Run) oder per Tag `nucimg-*` (dann Release mit `.img.xz`).
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["nucimg-*"]
+
+permissions:
+  contents: write
+
+jobs:
+  image-nuc-disk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+
+      - name: KAI-Kiosk-Programm (amd64) — aus dem Release dieser Version, sonst aus der Quelle
+        run: |
+          set -eux
+          V=$(sed -n 's/^const version = "\(.*\)"/\1/p' main.go)
+          if curl -fsSL -o kai-kiosk "https://github.com/${GITHUB_REPOSITORY}/releases/download/v${V}/kai-kiosk-amd64"; then
+            echo "Programm aus Release v${V}"
+          else
+            CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o kai-kiosk .
+          fi
+          chmod +x kai-kiosk; file kai-kiosk
+
+      - name: Platz + Werkzeuge
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/lib/android /usr/local/share/boost "$AGENT_TOOLSDIRECTORY" || true
+          sudo apt-get update
+          sudo apt-get install -y debootstrap gdisk dosfstools e2fsprogs qemu-system-x86 qemu-utils ovmf socat imagemagick xz-utils
+          # KVM für den Starttest (falls der Runner es anbietet)
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
+          df -h /
+
+      - name: Abbild bauen
+        id: bau
+        run: |
+          set -eux
+          OUT="kai-kiosk-nuc-disk-$(date +%Y-%m-%d).img"
+          sudo bash nuc/disk/bauen.sh kai-kiosk "$OUT"
+          echo "img=$OUT" >> "$GITHUB_OUTPUT"
+
+      - name: Starttest in QEMU (UEFI, NVMe, ohne NVRAM-Eintrag)
+        run: sudo bash nuc/disk/qemu-test.sh "${{ steps.bau.outputs.img }}" test-ergebnis
+
+      - name: Testergebnis (Bildschirmfoto, Protokolle)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuc-disk-test
+          path: test-ergebnis
+          if-no-files-found: warn
+
+      - name: Packen + Prüfsumme
+        id: pack
+        run: |
+          set -eux
+          IMG="${{ steps.bau.outputs.img }}"
+          sudo chown "$(id -u)" "$IMG"
+          xz -T0 -6 "$IMG"
+          sha256sum "$IMG.xz" > "$IMG.xz.sha256"
+          ls -lh "$IMG.xz"
+          echo "path=$IMG.xz" >> "$GITHUB_OUTPUT"
+
+      - name: Release (bei Tag nucimg-*)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            ${{ steps.pack.outputs.path }}
+            ${{ steps.pack.outputs.path }}.sha256
+          body_path: nuc/disk/RELEASE.md
+          # NICHT „Latest“ — sonst zeigt der Selbst-Update-Weg (releases/latest/download) auf ein Release ohne Programm.
+          make_latest: false
