@@ -72,7 +72,7 @@ jobs:
         run: |
           set -eux
           IMG="${{ steps.bau.outputs.img }}"
-          sudo chown "$(id -u)" "$IMG"
+          sudo chown "$(id -u):$(id -g)" "$IMG"
           xz -T0 -6 "$IMG"
           sha256sum "$IMG.xz" > "$IMG.xz.sha256"
           ls -lh "$IMG.xz"
