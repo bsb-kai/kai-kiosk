@@ -1,6 +1,6 @@
 package main
 
-// Beobachtung + Messpunkte (KAI-Kiosk 0.1.51, Peter + Chef 2026-12-15: „die Ursache finden, nicht nur vorbeugen“ und
+// Beobachtung + Messpunkte (KAI-Kiosk 0.1.51, + Chef 2026-12-15: „die Ursache finden, nicht nur vorbeugen“ und
 // „Wenn wir die Testgeräte immer wieder starten, sehen wir gar nichts mehr.“).
 //
 // Beobachtung: steht das Gerät in KAI in der Einstellung kiosk_beobachtung, meldet der Herzschlag `beobachtung: true`. Dann
@@ -88,7 +88,7 @@ func beobachtungAusHerzschlag(soll *bool) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Ohne Grafikbeschleunigung (Peter + Chef 15.12.: „1 Kiosk ohne, 2 mit laufen lassen“) — Gegenprobe zur Vermutung, dass
+// Ohne Grafikbeschleunigung (+ Chef 15.12.: „1 Kiosk ohne, 2 mit laufen lassen“) — Gegenprobe zur Vermutung, dass
 // die ANZEIGE (GPU-Prozess/Compositor/Treiber) stehen bleibt und nicht die Seite. KAI: Einstellung kiosk_ohne_gpu
 // (Geräte-IDs) → Herzschlag ohne_gpu → <config-dir>/ohne-gpu; kiosk-browser.sh fragt vor jedem Start /api/target
 // (ohne_gpu) und startet Chromium dann mit --disable-gpu --disable-gpu-compositing --disable-gpu-rasterization.

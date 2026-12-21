@@ -1,6 +1,6 @@
 package main
 
-// Bordwerte ohne Netz (Peter 2026-12-08, Klick-Dummy „Bordwerte am Schiffsterminal“ Fassung 1): wie beim Bordlicht darf die
+// Bordwerte ohne Netz (2026-12-08, Klick-Dummy „Bordwerte am Schiffsterminal“ Fassung 1): wie beim Bordlicht darf die
 // KAI-Seite (https) nichts per http ins Bord-Netz schicken. Ohne Verbindung zu KAI fragt „Bordwerte“ deshalb diesen Dienst
 // (localhost), und der holt die letzten Werte bei den Bordwächtern des Schiffs (GET /api/bord/werte, KAI-Bordgerät ab 0.1.168).
 // Adresse + Lese-Schlüssel meldet KAI mit dem Herzschlag; das Terminal merkt sie sich in einer eigenen Datei (nicht in config.json).

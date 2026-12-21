@@ -1,6 +1,6 @@
 package main
 
-// Browser-Wächter (ab 0.1.46, Peter 2026-12-09): in der Nacht 08./09.12. fror um 01:27 an allen drei Büro-Kiosks
+// Browser-Wächter (ab 0.1.46, 2026-12-09): in der Nacht 08./09.12. fror um 01:27 an allen drei Büro-Kiosks
 // Friedrichshafen gleichzeitig Chromium ein — weißer Bildschirm, F5 ging nicht, dieser Dienst lief weiter (Herzschlag an KAI kam),
 // aber die KAI-Seite schickte keine Zustandsberichte mehr. Erst ein Neustart des Geräts aus KAI half.
 //
@@ -12,7 +12,7 @@ package main
 // Öffnet die KAI-Seite ein Portal (fremde Seite, dort läuft KAI nicht), meldet sie das mit — dann gilt eine Frist von 60 Min.
 // Jede Aktion steht im Geräte-Protokoll (logEvent) und geht damit an KAI (Monitoring → Kiosks → Protokoll).
 //
-// Ab 0.1.47 (Peter 10.12.: „sodass wir es wirklich erkennen können“): zu jedem Ereignis eine Momentaufnahme des Geräts
+// Ab 0.1.47 (10.12.: „sodass wir es wirklich erkennen können“): zu jedem Ereignis eine Momentaufnahme des Geräts
 // (diagnose.go — Speicher, Chromium-Speicher, Speicher der KAI-Seite, Laufzeit, Last, Speichermangel-Abbrüche und Abstürze
 // aus dem Kernel-Protokoll). Gemeldet wird zusätzlich: „Seite meldet sich seit 3 Min. nicht“ (der Moment des Einfrierens,
 // noch vor dem Neustart), „Seite meldet sich wieder“, ein Browser, der sich OHNE den Wächter beendet hat (Absturz oder

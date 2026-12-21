@@ -31,7 +31,7 @@ func TestAufnahmeWeiterleitung(t *testing.T) {
 	bordwerteAusHerzschlag([]bordWerteZiel{{ShipID: 11, Name: "BW Brücke", URL: ohne.URL, Token: "t1"}, {ShipID: 11, Name: "BW Kamera", URL: mit.URL, Token: "t2"}})
 
 	a := &App{cfg: defaultConfig()}
-	a.cfg.KaiURL = "https://kai-bsb.de/test/"
+	a.cfg.KaiURL = "https://kai.beispiel.de/test/"
 	a.cfg.DeviceToken = "geraet-geheim"
 	mux := http.NewServeMux()
 	a.aufnahmeRoutes(mux)
@@ -48,7 +48,7 @@ func TestAufnahmeWeiterleitung(t *testing.T) {
 		mux.ServeHTTP(rec, req)
 		return rec
 	}
-	const kai, lo = "https://kai-bsb.de", "127.0.0.1:5555"
+	const kai, lo = "https://kai.beispiel.de", "127.0.0.1:5555"
 
 	// Stand: Bordwächter mit Knopf
 	rec := anfrage("GET", "/api/aufnahme/stand?ship_id=11", kai, "geraet-geheim", lo)

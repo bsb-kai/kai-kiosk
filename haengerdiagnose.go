@@ -1,6 +1,6 @@
 package main
 
-// Diagnose beim Hänger der KAI-Seite (KAI-Kiosk 0.1.48, Peter 2026-12-12: „Es nützt ja nichts, dass wir einfach neu starten.
+// Diagnose beim Hänger der KAI-Seite (KAI-Kiosk 0.1.48, 2026-12-12: „Es nützt ja nichts, dass wir einfach neu starten.
 // Die Frage ist, warum kommt es überhaupt dazu?“). Befund vorher: bei den Hängern 11.12. 00:04 und 12.12. 14:48 standen alle
 // drei Büro-Kiosks Friedrichshafen gleichzeitig, der Server lief normal, und statt 11 liefen nur 10 Chromium-Prozesse.
 // Jetzt hält der Dienst fest, WELCHE Art Prozess fehlt, ob Netz und KAI in dem Moment erreichbar sind, was Chromium selbst
@@ -534,7 +534,7 @@ func (a *App) haengerDiagnose(angemeldet bool) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Threads der Chromium-Prozesse (ab 0.1.52; Peter 2026-12-19): woran hängt die Seite? Je Thread Name, Zustand, Kernel-Wartestelle
+// Threads der Chromium-Prozesse (ab 0.1.52; 2026-12-19): woran hängt die Seite? Je Thread Name, Zustand, Kernel-Wartestelle
 // (wchan), Systemaufruf und — der Dienst läuft als root — der Kernel-Stapel. Für den Renderer der KAI-Seite („seite“), den
 // GPU-Prozess und den Browser-Hauptprozess, kompakt nach Thread-Namen gruppiert. Optional der Stapel des Renderer-Hauptthreads
 // über gdb bzw. eu-stack, wenn installiert (nichts wird nachinstalliert).

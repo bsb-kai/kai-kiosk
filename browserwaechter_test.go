@@ -123,7 +123,7 @@ func TestSeiteLebtNurVonKaiMitSchluessel(t *testing.T) {
 	t.Cleanup(func() { waechter = alt })
 	waechter = &browserWaechter{}
 	a := &App{cfg: defaultConfig()}
-	a.cfg.KaiURL = "https://kai-bsb.de/test/"
+	a.cfg.KaiURL = "https://kai.beispiel.de/test/"
 	a.cfg.DeviceToken = "geraet-geheim"
 	mux := http.NewServeMux()
 	a.seiteLebtRoutes(mux)
@@ -141,9 +141,9 @@ func TestSeiteLebtNurVonKaiMitSchluessel(t *testing.T) {
 		return rec.Code
 	}
 	for _, f := range [][3]string{
-		{"10.0.4.1:5000", "https://kai-bsb.de", "geraet-geheim"},
+		{"198.51.100.7:5000", "https://kai.beispiel.de", "geraet-geheim"},
 		{"127.0.0.1:5000", "https://boese.example", "geraet-geheim"},
-		{"127.0.0.1:5000", "https://kai-bsb.de", "falsch"},
+		{"127.0.0.1:5000", "https://kai.beispiel.de", "falsch"},
 	} {
 		if c := anfrage(f[0], f[1], f[2], "{}"); c != http.StatusForbidden {
 			t.Fatalf("%v: %d", f, c)
@@ -152,7 +152,7 @@ func TestSeiteLebtNurVonKaiMitSchluessel(t *testing.T) {
 	if waechter.gesehen {
 		t.Fatal("abgelehnte Lebenszeichen dürfen nicht zählen")
 	}
-	if c := anfrage("127.0.0.1:5000", "https://kai-bsb.de", "geraet-geheim", `{"portal":true}`); c != 200 {
+	if c := anfrage("127.0.0.1:5000", "https://kai.beispiel.de", "geraet-geheim", `{"portal":true}`); c != 200 {
 		t.Fatalf("erlaubt: %d", c)
 	}
 	if !waechter.gesehen || waechter.frist != waechterPortalFrist {

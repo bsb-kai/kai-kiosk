@@ -36,7 +36,7 @@ Für den Flotten-Rollout ohne Tastatur: eine Datei **`kai-kiosk.json`** auf die 
 sofort angewandt.
 
 ## Kopplung mit KAI per Code (ab 0.1.41)
-Wie beim Bordwächter (Peter 2026-12-04): in KAI unter **Administration → Monitoring → Schiffe & Landestellen** am Schiff
+Wie beim Bordwächter (2026-12-04): in KAI unter **Administration → Monitoring → Schiffe & Landestellen** am Schiff
 (Schiffsterminal) bzw. an der Landestelle (Hafenbüro, Bürorechner) „Gerät koppeln“ → Rolle **Kiosk** → Code `XXXX-XXXX`
 (30 Min., einmal). Auf der Konfig-Seite (`http://<ip>:8091`) unter **„Kopplung mit KAI“** den Code eingeben → `POST /api/koppeln`
 (koppeln.go) löst ihn bei KAI ein (`/api/edge/koppeln`, `rolle: kiosk`), speichert KAI-Adresse, Geräteschlüssel und den Namen aus

@@ -1,6 +1,6 @@
 package main
 
-// Kopplung mit KAI per Code (ab 0.1.41; Peter 2026-12-04: „können wir das nicht verbessern gleich wie bei den Bordwächtern“ —
+// Kopplung mit KAI per Code (ab 0.1.41; 2026-12-04: „können wir das nicht verbessern gleich wie bei den Bordwächtern“ —
 // „ja bitte bauen“). In KAI unter Administration → Monitoring → Schiffe & Landestellen ein Gerät mit Rolle „Kiosk“ anlegen
 // (an einem Schiff = Schiffsterminal, an einer Landestelle = Rechner im Hafenbüro/Büro) → Code XXXX-XXXX (30 Min., einmal).
 // Hier auf der Einstellungsseite Code eingeben → der Kiosk holt sich seinen Geräteschlüssel selbst (POST /api/edge/koppeln

@@ -79,7 +79,7 @@ func (a *App) heartbeatLoop() {
 	}
 }
 
-// herzschlagDaten: Inhalt des Herzschlags. lan_ip (ab 0.1.42; Peter 2026-12-04 „ja bitte nachrüsten“): die Adresse im Netz, damit KAI
+// herzschlagDaten: Inhalt des Herzschlags. lan_ip (ab 0.1.42; 2026-12-04 „ja bitte nachrüsten“): die Adresse im Netz, damit KAI
 // sie beim Kiosk zeigt (Einstellungsseite http://<IP>:8091) — vorher stand dort nichts, die IP musste man im Router suchen.
 func herzschlagDaten(cfg *Config, ips []string) map[string]any {
 	m := map[string]any{

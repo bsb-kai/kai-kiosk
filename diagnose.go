@@ -1,6 +1,6 @@
 package main
 
-// Momentaufnahme des Kiosks für das Geräte-Protokoll (ab 0.1.47, Peter 10.12.: weiße Seite „in der Nacht oder am Tag nach ein
+// Momentaufnahme des Kiosks für das Geräte-Protokoll (ab 0.1.47, 10.12.: weiße Seite „in der Nacht oder am Tag nach ein
 // paar Stunden“ — bis dahin sah man nur, DASS die Seite stand, nicht WARUM). Eine Zeile, z. B.
 //   Gerät: Speicher frei 1,2 von 3,8 GB, Swap frei 0,9 von 1,0 GB · Chromium 14 Prozesse 1.630 MB · KAI-Seite 210 MB ·
 //   Gerät läuft seit 2 T 5 Std. · Last 0,41 · Kernel: „Out of memory: Killed process 1234 (chromium)“

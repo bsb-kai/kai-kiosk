@@ -1,6 +1,6 @@
 package main
 
-// Bordlicht ohne Netz (Peter 2026-11-07): wie bei den Bordmedien darf die KAI-Seite (https) nichts per http ins
+// Bordlicht ohne Netz (2026-11-07): wie bei den Bordmedien darf die KAI-Seite (https) nichts per http ins
 // Bord-Netz schicken. Deshalb geht ein Knopfdruck unter „Bordlicht“ an diesen Dienst (localhost), und der reicht
 // ihn an den Bordwächter des Schiffs weiter (der spricht mit dem DALI-Gateway). Adresse + Bedien-Schlüssel meldet
 // KAI mit dem Herzschlag; das Terminal merkt sie sich in einer eigenen Datei (nicht in config.json).

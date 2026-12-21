@@ -34,7 +34,7 @@ func TestHerunterfahrenNurVonKaiMitSchluessel(t *testing.T) {
 	mitPruefConfig(t)
 	aus := ausMerken(t)
 	a := &App{cfg: defaultConfig()}
-	a.cfg.KaiURL = "https://kai-bsb.de/test/"
+	a.cfg.KaiURL = "https://kai.beispiel.de/test/"
 	a.cfg.DeviceToken = "geraet-geheim"
 	mux := http.NewServeMux()
 	a.ausRoutes(mux)
@@ -54,18 +54,18 @@ func TestHerunterfahrenNurVonKaiMitSchluessel(t *testing.T) {
 	}
 
 	faelle := []struct{ name, remote, origin, schluessel string }{
-		{"aus dem Netz", "10.0.4.1:5000", "https://kai-bsb.de", "geraet-geheim"},
+		{"aus dem Netz", "198.51.100.7:5000", "https://kai.beispiel.de", "geraet-geheim"},
 		{"fremde Seite", "127.0.0.1:5000", "https://boese.example", "geraet-geheim"},
 		{"ohne Origin", "127.0.0.1:5000", "", "geraet-geheim"},
-		{"ohne Schlüssel", "127.0.0.1:5000", "https://kai-bsb.de", ""},
-		{"falscher Schlüssel", "127.0.0.1:5000", "https://kai-bsb.de", "falsch"},
+		{"ohne Schlüssel", "127.0.0.1:5000", "https://kai.beispiel.de", ""},
+		{"falscher Schlüssel", "127.0.0.1:5000", "https://kai.beispiel.de", "falsch"},
 	}
 	for _, f := range faelle {
 		if rec := anfrage("POST", f.remote, f.origin, f.schluessel); rec.Code != http.StatusForbidden {
 			t.Fatalf("%s: erwartet 403, bekam %d", f.name, rec.Code)
 		}
 	}
-	if rec := anfrage("GET", "127.0.0.1:5000", "https://kai-bsb.de", "geraet-geheim"); rec.Code != http.StatusMethodNotAllowed {
+	if rec := anfrage("GET", "127.0.0.1:5000", "https://kai.beispiel.de", "geraet-geheim"); rec.Code != http.StatusMethodNotAllowed {
 		t.Fatalf("GET: erwartet 405, bekam %d", rec.Code)
 	}
 	if len(aus()) != 0 {
@@ -73,8 +73,8 @@ func TestHerunterfahrenNurVonKaiMitSchluessel(t *testing.T) {
 	}
 
 	// Vorabfrage des Browsers (CORS + lokales Netz)
-	vor := anfrage("OPTIONS", "127.0.0.1:5000", "https://kai-bsb.de", "")
-	if vor.Code != http.StatusNoContent || vor.Header().Get("Access-Control-Allow-Origin") != "https://kai-bsb.de" ||
+	vor := anfrage("OPTIONS", "127.0.0.1:5000", "https://kai.beispiel.de", "")
+	if vor.Code != http.StatusNoContent || vor.Header().Get("Access-Control-Allow-Origin") != "https://kai.beispiel.de" ||
 		vor.Header().Get("Access-Control-Allow-Private-Network") != "true" ||
 		!strings.Contains(vor.Header().Get("Access-Control-Allow-Headers"), "X-KAI-Device") {
 		t.Fatalf("Vorabfrage: %d %v", vor.Code, vor.Header())
@@ -83,7 +83,7 @@ func TestHerunterfahrenNurVonKaiMitSchluessel(t *testing.T) {
 		t.Fatal("fremde Seite darf keine CORS-Freigabe bekommen")
 	}
 
-	ok := anfrage("POST", "[::1]:5000", "https://kai-bsb.de", "geraet-geheim")
+	ok := anfrage("POST", "[::1]:5000", "https://kai.beispiel.de", "geraet-geheim")
 	if ok.Code != 200 || !strings.Contains(ok.Body.String(), `"ok":true`) {
 		t.Fatalf("erlaubt: %d %s", ok.Code, ok.Body.String())
 	}
@@ -96,12 +96,12 @@ func TestHerunterfahrenOhneKopplungGesperrt(t *testing.T) {
 	mitPruefConfig(t)
 	aus := ausMerken(t)
 	a := &App{cfg: defaultConfig()}
-	a.cfg.KaiURL = "https://kai-bsb.de/"
+	a.cfg.KaiURL = "https://kai.beispiel.de/"
 	mux := http.NewServeMux()
 	a.ausRoutes(mux)
 	r := httptest.NewRequest("POST", "/api/kai/herunterfahren", strings.NewReader("{}"))
 	r.RemoteAddr = "127.0.0.1:5000"
-	r.Header.Set("Origin", "https://kai-bsb.de")
+	r.Header.Set("Origin", "https://kai.beispiel.de")
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, r)
 	if rec.Code != http.StatusForbidden || len(aus()) != 0 {

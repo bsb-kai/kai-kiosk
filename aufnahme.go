@@ -1,6 +1,6 @@
 package main
 
-// Aufnahme-Knopf der KAI-Seekarte am Schiffsterminal (ab 0.1.45, Peter 2026-12-08: „es sollte nicht einer, der an Land das Ding
+// Aufnahme-Knopf der KAI-Seekarte am Schiffsterminal (ab 0.1.45, 2026-12-08: „es sollte nicht einer, der an Land das Ding
 // bedient, einfach etwas aufzeichnen können“). Die Aufnahme wird NUR an Bord ausgelöst: die KAI-Seite auf diesem Terminal ruft
 // diesen Dienst (localhost), und der reicht an den Bordwächter des Schiffs im Schiffsnetz weiter (GET/POST /api/bord/aufnahme,
 // KAI-Bordgerät ab 0.1.168). KAI selbst hat KEINEN Weg, eine Aufnahme zu starten, zu verlängern, zu stoppen oder zu verwerfen.

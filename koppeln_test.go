@@ -33,7 +33,7 @@ func TestKoppelnMitCode(t *testing.T) {
 				_, _ = w.Write([]byte(`{"error":"Code ungültig oder abgelaufen"}`))
 				return
 			}
-			_, _ = w.Write([]byte(`{"ok":true,"rolle":"kiosk","token":"geheim-123","device":"BSBPC000167","ship_id":null}`))
+			_, _ = w.Write([]byte(`{"ok":true,"rolle":"kiosk","token":"geheim-123","device":"BEISPIEL-PC-2","ship_id":null}`))
 			return
 		}
 		w.WriteHeader(404)
@@ -58,11 +58,11 @@ func TestKoppelnMitCode(t *testing.T) {
 		t.Fatal("ohne gültigen Code kein Schlüssel")
 	}
 	m := post(`{"kai_url":"` + kai.URL + `/test/","code":"ABCD-EFGH"}`)
-	if m["ok"] != true || m["device"] != "BSBPC000167" || m["neustart"] != false {
+	if m["ok"] != true || m["device"] != "BEISPIEL-PC-2" || m["neustart"] != false {
 		t.Fatalf("Koppeln: %v", m)
 	}
 	c := a.getCfg()
-	if c.DeviceToken != "geheim-123" || !c.Gekoppelt || c.DeviceName != "BSBPC000167" {
+	if c.DeviceToken != "geheim-123" || !c.Gekoppelt || c.DeviceName != "BEISPIEL-PC-2" {
 		t.Fatalf("gespeichert: %+v", c)
 	}
 	if loadConfig().DeviceToken != "geheim-123" {
@@ -77,7 +77,7 @@ func TestKoppelnMitCode(t *testing.T) {
 func TestSchluesselNieAnDieSeite(t *testing.T) {
 	mitPruefConfig(t)
 	a := &App{cfg: defaultConfig()}
-	a.cfg.DeviceToken, a.cfg.Gekoppelt, a.cfg.DeviceName = "geheim-123", true, "BSBPC000167"
+	a.cfg.DeviceToken, a.cfg.Gekoppelt, a.cfg.DeviceName = "geheim-123", true, "BEISPIEL-PC-2"
 	srv := httptest.NewServer(a.routes())
 	defer srv.Close()
 	r, err := http.Get(srv.URL + "/api/config")
@@ -100,11 +100,11 @@ func TestSchluesselNieAnDieSeite(t *testing.T) {
 // (Rein geprüft — applyConfig selbst fasst Netz/Hostname des Rechners an und läuft deshalb nicht im Test.)
 func TestSpeichernBewahrtKopplung(t *testing.T) {
 	alt := defaultConfig()
-	alt.DeviceToken, alt.Gekoppelt, alt.DeviceName = "geheim-123", true, "BSBPC000167"
+	alt.DeviceToken, alt.Gekoppelt, alt.DeviceName = "geheim-123", true, "BEISPIEL-PC-2"
 	n := *alt
 	n.DeviceToken, n.Gekoppelt, n.DeviceName, n.KaiURL = "", false, "von Hand", "https://kai.example/test/"
 	bewahreKopplung(&n, alt)
-	if n.DeviceToken != "geheim-123" || !n.Gekoppelt || n.DeviceName != "BSBPC000167" || n.KaiURL != "https://kai.example/test/" {
+	if n.DeviceToken != "geheim-123" || !n.Gekoppelt || n.DeviceName != "BEISPIEL-PC-2" || n.KaiURL != "https://kai.example/test/" {
 		t.Fatalf("nach Speichern der Seite: %+v", n)
 	}
 	// ohne Kopplung per Code (alter, eingetragener Schlüssel): Name von Hand bleibt änderbar
@@ -135,9 +135,9 @@ func TestNameAusKai(t *testing.T) {
 // Herzschlag meldet die IP im Netz (ab 0.1.42) — KAI zeigt sie beim Kiosk (Einstellungsseite :8091).
 func TestHerzschlagMitIP(t *testing.T) {
 	c := defaultConfig()
-	c.DeviceName = "BSBPC000167"
-	m := herzschlagDaten(c, []string{"192.168.62.164", "10.0.0.5"})
-	if m["lan_ip"] != "192.168.62.164" || m["kind"] != "kiosk" || m["name"] != "BSBPC000167" {
+	c.DeviceName = "BEISPIEL-PC-2"
+	m := herzschlagDaten(c, []string{"192.168.101.164", "10.0.0.5"})
+	if m["lan_ip"] != "192.168.101.164" || m["kind"] != "kiosk" || m["name"] != "BEISPIEL-PC-2" {
 		t.Fatalf("Herzschlag: %v", m)
 	}
 	if _, da := herzschlagDaten(c, nil)["lan_ip"]; da {

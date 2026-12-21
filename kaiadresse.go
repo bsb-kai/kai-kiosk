@@ -1,7 +1,7 @@
 package main
 
-// KAI-Adresse aus der Ferne umstellen (ab KAI-Kiosk 0.1.52; Peter 2026-12-19: die Testumgebung zieht von
-// https://kai-bsb.de/test auf https://kai-test.de — die Terminals sollen umziehen, ohne dass jemand vor Ort ist).
+// KAI-Adresse aus der Ferne umstellen (ab KAI-Kiosk 0.1.52; 2026-12-19: die Testumgebung zieht von
+// https://kai.beispiel.de/test auf https://kai-test.beispiel.de — die Terminals sollen umziehen, ohne dass jemand vor Ort ist).
 // KAI setzt unter Monitoring → Schiffe & Landestellen → Gerät → „KAI-Adresse“ eine neue Adresse; die Herzschlag-Antwort
 // trägt sie (`kai_adresse_neu` + Stempel `kai_adresse_neu_at`). Regel (gleich gebaut wie im KAI-Bordgerät, kaiadresse.go dort):
 //   1. <neu>/api/ping muss 200 liefern (10 s) — sonst bleibt alles, Protokollzeile, neuer Versuch frühestens nach 10 Min.

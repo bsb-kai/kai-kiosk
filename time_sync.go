@@ -29,7 +29,7 @@ var hardwareUhrGeschrieben bool
 
 func (a *App) timeLoop() {
 	// Gleich beim Start fragen (ab 0.1.44; vorher erst nach 20 s — bis dahin lief der Kiosk mit der
-	// falschen Hardware-Uhr, Anmeldemaske und Protokoll trugen 1–2 h falsche Zeiten, Peter 07.12.).
+	// falschen Hardware-Uhr, Anmeldemaske und Protokoll trugen 1–2 h falsche Zeiten, 07.12.).
 	// Ist das Netz noch nicht da, alle 2 s erneut, höchstens 2 Minuten; danach im Intervall.
 	for i := 0; i < 60; i++ {
 		if a.syncTimeFromKai() {
@@ -96,7 +96,7 @@ func (a *App) syncTimeFromKai() bool {
 }
 
 // hardwareUhrSchreiben schreibt die Systemzeit als WELTZEIT in die Hardware-Uhr (RTC), damit sie
-// auch direkt nach dem nächsten Einschalten stimmt. Anlass (Peter 07.12., BSBPC000167/168): die
+// auch direkt nach dem nächsten Einschalten stimmt. Anlass (07.12., BEISPIEL-PC-2/168): die
 // Hardware-Uhr stand auf Ortszeit (Windows-Erbe), Linux las sie als Weltzeit → 1–2 h vor nach jedem
 // Start; `hwclock` fehlte und der Fehler wurde verschluckt. Steht in /etc/adjtime „LOCAL“, wird auf
 // Weltzeit umgestellt. Erst `hwclock`, sonst direkt über /dev/rtc0.

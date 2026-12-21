@@ -124,14 +124,14 @@ func TestErsatzLebenszeichenZaehltNichtUndMesswerte(t *testing.T) {
 	t.Cleanup(func() { waechter = alt; messMu.Lock(); messVerlauf = nil; messMu.Unlock() })
 	waechter = &browserWaechter{}
 	a := &App{cfg: defaultConfig()}
-	a.cfg.KaiURL = "https://kai-bsb.de/test/"
+	a.cfg.KaiURL = "https://kai.beispiel.de/test/"
 	a.cfg.DeviceToken = "geraet-geheim"
 	mux := http.NewServeMux()
 	a.seiteLebtRoutes(mux)
 	senden := func(body string) int {
 		r := httptest.NewRequest("POST", "/api/kai/seite-lebt", strings.NewReader(body))
 		r.RemoteAddr = "127.0.0.1:5000"
-		r.Header.Set("Origin", "https://kai-bsb.de")
+		r.Header.Set("Origin", "https://kai.beispiel.de")
 		r.Header.Set("X-KAI-Device", "geraet-geheim")
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, r)
@@ -181,7 +181,7 @@ func TestLogAuszugNurSeitLetztemStart(t *testing.T) {
 }
 
 func TestStapelText(t *testing.T) {
-	p := json.RawMessage(`{"reason":"other","callFrames":[{"functionName":"openOfflineDb","url":"https://kai-bsb.de/test/assets/index-abc.js","location":{"lineNumber":9,"columnNumber":4}},{"functionName":"","url":"https://kai-bsb.de/test/assets/x.js","location":{"lineNumber":0,"columnNumber":0}}]}`)
+	p := json.RawMessage(`{"reason":"other","callFrames":[{"functionName":"openOfflineDb","url":"https://kai.beispiel.de/test/assets/index-abc.js","location":{"lineNumber":9,"columnNumber":4}},{"functionName":"","url":"https://kai.beispiel.de/test/assets/x.js","location":{"lineNumber":0,"columnNumber":0}}]}`)
 	if s := stapelText(p); s != "openOfflineDb index-abc.js:10:5 ← (anonym) x.js:1:1" {
 		t.Fatalf("Stapel: %q", s)
 	}
@@ -237,7 +237,7 @@ func cdpPruefServer(t *testing.T, blockiert bool) string {
 		}
 		if r.URL.Path == "/json/list" {
 			ws := "ws://" + strings.TrimPrefix(srv.URL, "http://") + "/devtools/page/ABC"
-			fmt.Fprintf(w, `[{"type":"service_worker","url":"https://kai-bsb.de/sw.js","webSocketDebuggerUrl":"x"},{"type":"page","url":"https://kai-bsb.de/test/#home","webSocketDebuggerUrl":%q}]`, ws)
+			fmt.Fprintf(w, `[{"type":"service_worker","url":"https://kai.beispiel.de/sw.js","webSocketDebuggerUrl":"x"},{"type":"page","url":"https://kai.beispiel.de/test/#home","webSocketDebuggerUrl":%q}]`, ws)
 			return
 		}
 		h := sha1.Sum([]byte(r.Header.Get("Sec-WebSocket-Key") + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"))
@@ -272,7 +272,7 @@ func cdpPruefServer(t *testing.T, blockiert bool) string {
 				antwort(`{"processInfo":[{"type":"browser","id":1,"cpuTime":120.4},{"type":"GPU","id":2,"cpuTime":3000}]}`)
 			case "Debugger.pause":
 				// Chromium schickt das Ereignis oft VOR der Antwort
-				wsRahmenSchreiben(c, []byte(`{"method":"Debugger.paused","params":{"reason":"other","callFrames":[{"functionName":"leseQueue","url":"https://kai-bsb.de/a.js","location":{"lineNumber":41,"columnNumber":2}}]}}`))
+				wsRahmenSchreiben(c, []byte(`{"method":"Debugger.paused","params":{"reason":"other","callFrames":[{"functionName":"leseQueue","url":"https://kai.beispiel.de/a.js","location":{"lineNumber":41,"columnNumber":2}}]}}`))
 				antwort(`{}`)
 			case "Page.captureScreenshot":
 				antwort(`{"data":"` + base64.StdEncoding.EncodeToString(weissesJpeg(t)) + `"}`)

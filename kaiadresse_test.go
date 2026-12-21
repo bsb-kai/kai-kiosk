@@ -15,8 +15,8 @@ import (
 
 func TestAdresseGueltig(t *testing.T) {
 	for s, soll := range map[string]bool{
-		"https://kai-test.de": true, "https://kai-bsb.de/test/": true, "http://127.0.0.1:8099": true,
-		"http://kai-test.de": false, "https://a:b@kai-test.de": false, "https://kai-test.de/?x=1": false, "": false, "kai-test.de": false,
+		"https://kai-test.beispiel.de": true, "https://kai.beispiel.de/test/": true, "http://127.0.0.1:8099": true,
+		"http://kai-test.beispiel.de": false, "https://a:b@kai-test.beispiel.de": false, "https://kai-test.beispiel.de/?x=1": false, "": false, "kai-test.beispiel.de": false,
 	} {
 		if adresseGueltig(s) != soll {
 			t.Errorf("adresseGueltig(%q) = %v, soll %v", s, !soll, soll)
@@ -27,7 +27,7 @@ func TestAdresseGueltig(t *testing.T) {
 func TestAdresseRegel(t *testing.T) {
 	t0 := time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC)
 	st := &kaiAdresseStand{}
-	alt, neu := "https://kai-bsb.de/test", "https://kai-test.de"
+	alt, neu := "https://kai.beispiel.de/test", "https://kai-test.beispiel.de"
 	if !adresseSollVersuchen(st, alt, neu+"/", "s1", t0) {
 		t.Fatal("neue Adresse sollte versucht werden")
 	}
@@ -114,10 +114,10 @@ func TestAdresseVorgabeAblauf(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	a := &App{cfg: &Config{KaiURL: "https://kai-bsb.de/test", DeviceToken: "x", Listen: ":0"}}
+	a := &App{cfg: &Config{KaiURL: "https://kai.beispiel.de/test", DeviceToken: "x", Listen: ":0"}}
 	adressePing = func(string) error { return errors.New("zeitüberschreitung") }
 	a.kaiAdresseVorgabe(srv.URL, "s1")
-	if a.getCfg().KaiURL != "https://kai-bsb.de/test" {
+	if a.getCfg().KaiURL != "https://kai.beispiel.de/test" {
 		t.Fatal("Ping fehlgeschlagen: Adresse darf nicht wechseln")
 	}
 	adressePing = altPing
@@ -133,7 +133,7 @@ func TestAdresseVorgabeAblauf(t *testing.T) {
 	if !strings.Contains(string(b), srv.URL) {
 		t.Fatal("neue Adresse nicht gespeichert")
 	}
-	if s := adresseLesen(); s.Alt != "https://kai-bsb.de/test" || s.Neu != srv.URL {
+	if s := adresseLesen(); s.Alt != "https://kai.beispiel.de/test" || s.Neu != srv.URL {
 		t.Fatalf("Rückfall nicht gemerkt: %+v", s)
 	}
 	for i := 0; i < 50 && atomic.LoadInt32(&herzschlaege) < 1; i++ {

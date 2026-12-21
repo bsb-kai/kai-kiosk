@@ -1,6 +1,6 @@
 package main
 
-// Herunterfahren und Neustart (ab 0.1.43, Peter 2026-12-07: „sollten wir auch ein Herunterfahren anbieten“ — vor allem die
+// Herunterfahren und Neustart (ab 0.1.43, 2026-12-07: „sollten wir auch ein Herunterfahren anbieten“ — vor allem die
 // Büro-Kiosks zum Feierabend):
 //   - an der Anmeldemaske: KAI zeigt am Kiosk den Knopf „Herunterfahren“ und ruft POST /api/kai/herunterfahren dieses Dienstes.
 //     Erlaubt nur vom Gerät selbst (Loopback), nur von der konfigurierten KAI-Seite (Origin) und nur mit dem Geräteschlüssel

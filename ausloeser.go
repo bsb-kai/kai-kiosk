@@ -1,6 +1,6 @@
 package main
 
-// Auslöser am Schiffsterminal ohne Netz (ab 0.1.54, Peter 2026-12-21, Klick-Dummy „Auslöser am Schiffsterminal“): die KAI-Seite
+// Auslöser am Schiffsterminal ohne Netz (ab 0.1.54, 2026-12-21, Klick-Dummy „Auslöser am Schiffsterminal“): die KAI-Seite
 // (https) darf nichts per http ins Bord-Netz schicken. Ohne Verbindung zu KAI fragt „Auslöser“ deshalb diesen Dienst (localhost),
 // und der reicht an den Bordwächter des Schiffs weiter, der die Auslöser hat (GET/POST /api/bord/ausloeser, KAI-Bordgerät ab 0.1.181):
 //   GET  /api/ausloeser?ship_id=                 → {ok, ziel, kann, ausloeser: [{id, name, ausloesen, zuletzt}], heute: [...], fehler}

@@ -50,11 +50,11 @@ func TestAusloeserWeiterleitung(t *testing.T) {
 	bordwerteAusHerzschlag([]bordWerteZiel{{ShipID: 14, Name: "BW 1", URL: leer.URL, Token: "t1"}, {ShipID: 14, Name: "BW 2", URL: mit.URL, Token: "t2"}})
 
 	a := &App{cfg: defaultConfig()}
-	a.cfg.KaiURL = "https://kai-bsb.de/test/"
+	a.cfg.KaiURL = "https://kai.beispiel.de/test/"
 	a.cfg.DeviceToken = "geraet-geheim"
 	mux := http.NewServeMux()
 	a.ausloeserRoutes(mux)
-	const kai, lo = "https://kai-bsb.de", "127.0.0.1:5555"
+	const kai, lo = "https://kai.beispiel.de", "127.0.0.1:5555"
 
 	rec := ausloeserAnfrage(mux, "GET", "/api/ausloeser?ship_id=14", kai, "geraet-geheim", lo)
 	var st struct {
@@ -68,8 +68,8 @@ func TestAusloeserWeiterleitung(t *testing.T) {
 	if strings.Contains(rec.Body.String(), `"t2"`) {
 		t.Fatal("Lese-Schlüssel des Bordwächters in der Antwort")
 	}
-	rec = ausloeserAnfrage(mux, "POST", "/api/ausloeser?ship_id=14&id=1&von=Bode%2C%20Peter", kai, "geraet-geheim", lo)
-	if rec.Code != 200 || len(gepostet) != 1 || gepostet[0] != "1|Bode, Peter" {
+	rec = ausloeserAnfrage(mux, "POST", "/api/ausloeser?ship_id=14&id=1&von=Muster%2C%20Max", kai, "geraet-geheim", lo)
+	if rec.Code != 200 || len(gepostet) != 1 || gepostet[0] != "1|Muster, Max" {
 		t.Fatalf("Auslösen: %d %s %v", rec.Code, rec.Body.String(), gepostet)
 	}
 	// ohne Geräteschlüssel, fremde Herkunft, nicht vom Gerät → abgelehnt
@@ -97,15 +97,15 @@ func TestAusloeserAelteresBordgeraet(t *testing.T) {
 	bwGeladen, bwListe = true, nil
 	bordwerteAusHerzschlag([]bordWerteZiel{{ShipID: 14, Name: "BW alt", URL: alt.URL, Token: "t"}})
 	a := &App{cfg: defaultConfig()}
-	a.cfg.KaiURL = "https://kai-bsb.de/"
+	a.cfg.KaiURL = "https://kai.beispiel.de/"
 	a.cfg.DeviceToken = "g"
 	mux := http.NewServeMux()
 	a.ausloeserRoutes(mux)
-	rec := ausloeserAnfrage(mux, "GET", "/api/ausloeser?ship_id=14", "https://kai-bsb.de", "g", "127.0.0.1:1")
+	rec := ausloeserAnfrage(mux, "GET", "/api/ausloeser?ship_id=14", "https://kai.beispiel.de", "g", "127.0.0.1:1")
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"zu_alt":true`) {
 		t.Fatalf("älteres Bordgerät nicht erkannt: %d %s", rec.Code, rec.Body.String())
 	}
-	rec = ausloeserAnfrage(mux, "POST", "/api/ausloeser?ship_id=14&id=1", "https://kai-bsb.de", "g", "127.0.0.1:1")
+	rec = ausloeserAnfrage(mux, "POST", "/api/ausloeser?ship_id=14&id=1", "https://kai.beispiel.de", "g", "127.0.0.1:1")
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("Auslösen an älterem Bordgerät: %d", rec.Code)
 	}
