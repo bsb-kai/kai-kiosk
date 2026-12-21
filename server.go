@@ -436,6 +436,7 @@ func (a *App) routes() *http.ServeMux {
 	a.bordlichtRoutes(mux)  // Bordlicht ohne Netz: Knopfdruck an den Bordwächter weiterreichen
 	a.bordwerteRoutes(mux)  // Bordwerte ohne Netz: letzte Werte beim Bordwächter holen
 	a.aufnahmeRoutes(mux)   // Aufnahme-Knopf der KAI-Seekarte → Bordwächter im Schiffsnetz (nur von der KAI-Seite mit Geräteschlüssel)
+	a.ausloeserRoutes(mux)  // Auslöser von Hand am Schiffsterminal ohne Netz → Bordwächter im Schiffsnetz (nur von der KAI-Seite mit Geräteschlüssel)
 	a.ausRoutes(mux)        // Herunterfahren an der KAI-Anmeldemaske (ab 0.1.43, aus.go)
 	a.seiteLebtRoutes(mux)  // Lebenszeichen der KAI-Seite für den Browser-Wächter (ab 0.1.46, browserwaechter.go)
 
