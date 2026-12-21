@@ -15,8 +15,9 @@ L=$(losetup -Pf --show "$T/test.img"); mkdir -p "$T/m"; mount "${L}p2" "$T/m"
 install -d -m700 "$T/m/root/.ssh"; install -m600 "$T/schluessel.pub" "$T/m/root/.ssh/authorized_keys"
 umount "$T/m"; losetup -d "$L"
 
-OVMF=$(ls /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd 2>/dev/null | head -n1)
-VARS=$(ls /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd 2>/dev/null | head -n1)
+erste() { for f in "$@"; do [ -f "$f" ] && { echo "$f"; return 0; }; done; return 1; }
+OVMF=$(erste /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/OVMF/OVMF_CODE.fd)
+VARS=$(erste /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/OVMF/OVMF_VARS.fd)
 cp "$VARS" "$T/vars.fd"                                   # leere NVRAM → nur der Rückfallpfad BOOTX64.EFI
 BESCHL=""; [ -w /dev/kvm ] && BESCHL="-enable-kvm -cpu host"
 qemu-system-x86_64 $BESCHL -m 4096 -smp 2 -machine q35 \
@@ -29,6 +30,7 @@ qemu-system-x86_64 $BESCHL -m 4096 -smp 2 -machine q35 \
 S() { ssh -i "$T/schluessel" -p 12222 -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 -o LogLevel=ERROR root@127.0.0.1 "$@"; }
 ende() { kill "$(cat "$T/qemu.pid" 2>/dev/null)" 2>/dev/null || true; }
 trap ende EXIT
+echo "QEMU läuft (KVM: ${BESCHL:-nein})"
 FEHLER=0; pruefe() { if eval "$2"; then echo "OK   $1"; else echo "FEHL $1"; FEHLER=1; fi; }
 
 for i in $(seq 1 120); do curl -fsS -m 3 http://127.0.0.1:18091/ >/dev/null 2>&1 && break; sleep 5; done
