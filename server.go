@@ -39,8 +39,8 @@ var bootLogoPNG []byte
 var portalExtFS embed.FS
 
 // Quelle für den Self-Update ("Aktualisieren"-Knopf): die neueste Release-Binärdatei des Kiosk-Repos.
-const updateBase = "https://github.com/surfer2005/kai-kiosk/releases/latest/download"
-const ghLatestAPI = "https://api.github.com/repos/surfer2005/kai-kiosk/releases/latest"
+const updateBase = "https://github.com/bsb-kai/kai-kiosk/releases/latest/download"
+const ghLatestAPI = "https://api.github.com/repos/bsb-kai/kai-kiosk/releases/latest"
 
 // reexecSoon startet den Dienst neu, damit nach einem Selbst-Update das NEUE Binary läuft.
 // ZUVERLÄSSIGSTER Weg unter systemd: sich einfach beenden — `Restart=always` (RestartSec=3) startet den
@@ -100,7 +100,7 @@ func selfUpdate() error {
 func updateHelperFiles(exe string) {
 	dir := filepath.Dir(exe)
 	files := map[string]string{
-		"kiosk-browser.sh": "https://raw.githubusercontent.com/surfer2005/kai-kiosk/main/kiosk-browser.sh",
+		"kiosk-browser.sh": "https://raw.githubusercontent.com/bsb-kai/kai-kiosk/main/kiosk-browser.sh",
 	}
 	cl := &http.Client{Timeout: 30 * time.Second}
 	for name, url := range files {

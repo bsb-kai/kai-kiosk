@@ -89,7 +89,7 @@ Das `.img.xz` ist ein **Raspberry-Pi-Image (ARM64)** und läuft **nicht** auf ei
 **A) Risikoarm, sofort nutzbar — `install-nuc.sh`:** auf dem NUC ein Standard-**Debian 12** (oder Ubuntu)
 installieren, dann:
 ```bash
-git clone https://github.com/surfer2005/kai-kiosk.git && cd kai-kiosk
+git clone https://github.com/bsb-kai/kai-kiosk.git && cd kai-kiosk
 sudo bash install-nuc.sh    # holt das amd64-Programm aus dem Release, richtet Autologin+Kiosk+SSH+VNC ein
 sudo reboot
 ```
@@ -107,4 +107,4 @@ RealVNC wie am Pi); die VNC-Passwort-Integration der Konfig-Seite greift hier no
 
 ## Quelle
 Dieses Verzeichnis ist ein eigenständiges Go-Modul und wird in das GitHub-Repo
-`surfer2005/kai-kiosk` gespiegelt (Releases + Image dort).
+`bsb-kai/kai-kiosk` gespiegelt (Releases + Image dort).

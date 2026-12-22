@@ -13,7 +13,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 PREFIX=/usr/local/bin
 CFG=/etc/kai-kiosk
 KIOSK_USER="${KIOSK_USER:-kiosk}"
-RELEASE_BIN="https://github.com/surfer2005/kai-kiosk/releases/download/v0.1.0/kai-kiosk-amd64"
+RELEASE_BIN="https://github.com/bsb-kai/kai-kiosk/releases/download/v0.1.0/kai-kiosk-amd64"
 
 echo ">> Pakete installieren …"
 export DEBIAN_FRONTEND=noninteractive
